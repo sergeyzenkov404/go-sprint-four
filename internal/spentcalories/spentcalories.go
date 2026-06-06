@@ -1,6 +1,10 @@
 package spentcalories
 
 import (
+	"fmt"
+	"log"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -14,25 +18,82 @@ const (
 )
 
 func parseTraining(data string) (int, string, time.Duration, error) {
-	// TODO: реализовать функцию
+	s := strings.Split(data, ",")
+	if len(s) != 3 {
+		return 0, "", 0, fmt.Errorf("Invalid data format")
+	}
+	step, err := strconv.Atoi(s[0])
+	if err != nil || step <= 0 {
+		return 0, "", 0, fmt.Errorf("Invalid step format")
+	}
+	walkTime, err := time.ParseDuration(s[2])
+	if err != nil || walkTime <= 0 {
+		return 0, "", 0, fmt.Errorf("Invalid time format")
+	}
+	return step, s[1], walkTime, nil
 }
 
 func distance(steps int, height float64) float64 {
-	// TODO: реализовать функцию
+	stepLen := height * stepLengthCoefficient
+	walkDist := stepLen * float64(steps)
+	walkDistKm := walkDist / mInKm
+	return walkDistKm
 }
 
 func meanSpeed(steps int, height float64, duration time.Duration) float64 {
-	// TODO: реализовать функцию
+	if duration <= 0 {
+		return 0
+	}
+	dist := distance(steps, height)
+	speed := dist / duration.Hours()
+	return speed
 }
 
 func TrainingInfo(data string, weight, height float64) (string, error) {
-	// TODO: реализовать функцию
+	step, trainingMode, timeTraining, err := parseTraining(data)
+	if err != nil {
+		log.Println(err)
+	}
+	calories := 0.0
+	switch trainingMode {
+	case "Бег":
+		calories, err = RunningSpentCalories(step, weight, height, timeTraining)
+		if err != nil {
+			log.Println(err)
+		}
+	case "Ходьба":
+		calories, err = WalkingSpentCalories(step, weight, height, timeTraining)
+		if err != nil {
+			log.Println(err)
+		}
+	default:
+		return "", fmt.Errorf("неизвестный тип тренировки")
+	}
+	speed := meanSpeed(step, height, timeTraining)
+	dist := distance(step, height)
+	return fmt.Sprintf(`Тип тренировки: %s
+Длительность: %.2f ч.
+Дистанция: %.2f км.
+Скорость: %.2f км/ч
+Сожгли калорий: %.2f
+`, trainingMode, float64(timeTraining.Hours()), dist, speed, calories), nil
 }
 
 func RunningSpentCalories(steps int, weight, height float64, duration time.Duration) (float64, error) {
-	// TODO: реализовать функцию
+	if steps <= 0 || weight <= 0 || height <= 0 || duration <= 0 {
+		return 0, fmt.Errorf("Invalid data")
+	}
+	speed := meanSpeed(steps, height, duration)
+	calories := (duration.Minutes() * weight * speed) / minInH
+	return calories, nil
 }
 
 func WalkingSpentCalories(steps int, weight, height float64, duration time.Duration) (float64, error) {
-	// TODO: реализовать функцию
+	if steps <= 0 || weight <= 0 || height <= 0 {
+		return 0, fmt.Errorf("Invalid data")
+	}
+	speed := meanSpeed(steps, height, duration)
+	calories := (duration.Minutes() * weight * speed) / minInH
+	caloriesCor := calories * walkingCaloriesCoefficient
+	return caloriesCor, nil
 }
